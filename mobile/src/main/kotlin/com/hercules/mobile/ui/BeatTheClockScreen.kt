@@ -1,5 +1,6 @@
 package com.hercules.mobile.ui
 
+import androidx.compose.ui.draw.scale
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -217,7 +218,9 @@ private fun Run(sessionId: String, padding: PaddingValues, onDone: (List<Cogniti
                     when (phase) {
                         TrialPhase.WAIT -> Box(Modifier.size(14.dp).clip(CircleShape).background(Hairline))
                         TrialPhase.SHOW -> Herc(HercMood.PRIME, size = 180.dp)
-                        TrialPhase.REACTED -> Herc(HercMood.PRIME, Modifier.alpha(0.35f), size = 180.dp)
+                        TrialPhase.REACTED ->
+                            if ((lastMs ?: Long.MAX_VALUE) < BeatTheClock.LAPSE_MS) WinkPop(com.hercules.mobile.R.drawable.herc_wink, 180.dp, trial)
+                            else Herc(HercMood.PRIME, Modifier.alpha(0.35f), size = 180.dp)
                         TrialPhase.TOO_SOON -> Text("Too soon", fontSize = 32.sp, color = MomentOrange, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -417,4 +420,21 @@ private fun Stat(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = Text2, modifier = Modifier.weight(1f))
         Text(value, fontFamily = Mono, fontSize = 14.sp, color = Text1)
     }
+}
+
+/**
+ * Herc winks after a quick tap: a short pop (about 0.2 s) that never holds up the next appearance. A slow tap
+ * (a lapse) keeps the faded Herc instead, so the wink means "nice".
+ */
+@Composable
+fun WinkPop(res: Int, size: androidx.compose.ui.unit.Dp, trial: Int) {
+    val scale = androidx.compose.runtime.remember(trial) { androidx.compose.animation.core.Animatable(0.7f) }
+    androidx.compose.runtime.LaunchedEffect(trial) {
+        scale.animateTo(1.08f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        scale.animateTo(1f, androidx.compose.animation.core.tween(90))
+    }
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(res), "Herc winks",
+        modifier = androidx.compose.ui.Modifier.size(size).scale(scale.value),
+    )
 }

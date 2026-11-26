@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 /**
  * Picks up where the system splash ends (same lion, same place, same black, eyes still narrowed): Herc opens his
  * eyes in Prime green, the head surges forward a touch and settles, then the name rises in and it all fades into
- * the app. Tap to skip.
+ * the app, over the app's faint dot grid and a soft warm glow. Tap to skip.
  */
 @Composable
 fun LaunchArt(show: Boolean, durationMs: Long = 2_400) {
@@ -83,6 +83,17 @@ fun LaunchArt(show: Boolean, durationMs: Long = 2_400) {
     }
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
         Box(Modifier.fillMaxSize().background(Ink).clickable { visible = false }, contentAlignment = Alignment.Center) {
+            // Restrained: the app's own faint dot grid and one soft warm glow behind Herc, fading in with the name.
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = words.value }) {
+                appBackdrop()
+                drawCircle(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(androidx.compose.ui.graphics.Color(0xFFFEB221).copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent),
+                        center = center, radius = size.minDimension * 0.55f,
+                    ),
+                    radius = size.minDimension * 0.55f, center = center,
+                )
+            }
             // Same size and framing as the system splash icon, so the hand-over is seamless.
             // Before Android 12 the splash is still: open the narrowed grey eyes and light them green.
             val open by animateFloatAsState(if (awake) 1f else 0.3f, tween(420, easing = FastOutSlowInEasing), label = "open")
