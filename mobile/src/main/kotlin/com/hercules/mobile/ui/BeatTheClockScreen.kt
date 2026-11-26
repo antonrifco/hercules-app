@@ -150,7 +150,7 @@ fun BeatTheClockScreen(g: MobileGraph, padding: PaddingValues, onClose: () -> Un
                 VSpace(8.dp)
                 Text("Test stopped", style = MaterialTheme.typography.headlineSmall, color = Text1)
                 VSpace(6.dp)
-                Muted("You left the app, so this test wasn't saved. Stay on this screen for the full 3 minutes.", Modifier.padding(horizontal = 4.dp))
+                Muted("You left the app, so this test wasn't saved.", Modifier.padding(horizontal = 4.dp))
                 VSpace(20.dp)
                 PrimaryButton("CLOSE", onClose)
             }
@@ -255,7 +255,7 @@ private fun Intro(playsToday: Int?, onStart: () -> Unit) {
     VSpace(8.dp)
     Text("How quick are you right now?", style = MaterialTheme.typography.headlineSmall, color = Text1, textAlign = TextAlign.Center)
     VSpace(6.dp)
-    Muted("A 3-minute reaction test. Tired brains react slower and miss more, so it shows how sharp you are today.", Modifier.padding(horizontal = 4.dp))
+    Muted("Tired brains react slower and miss more.", Modifier.padding(horizontal = 4.dp))
     VSpace(18.dp)
     PanelBox(Modifier.fillMaxWidth()) {
         Column {
@@ -265,18 +265,18 @@ private fun Intro(playsToday: Int?, onStart: () -> Unit) {
             HowStep(2, "Tap anywhere as fast as you can when you see him.")
             HowStep(3, "Don't tap before he appears: that's a false start.")
             VSpace(4.dp)
-            Muted("${BeatTheClock.TRIALS} taps · about 3 minutes. Scored against your own usual speed on this phone.")
+            Muted("${BeatTheClock.TRIALS} taps · about 3 minutes.")
         }
     }
     VSpace(12.dp)
     Muted(
-        if (plays == 0) "Play any time, as often as you like." else "Test ${plays + 1} today. Today's score is the median of your tests.",
+        if (plays == 0) "Any time, as often as you like." else "Test ${plays + 1} today. Today uses the middle score.",
         Modifier.padding(horizontal = 4.dp),
     )
     VSpace(20.dp)
     PrimaryButton("START", onStart)
     VSpace(10.dp)
-    Muted("Find a quiet moment and stay on this screen until it ends.")
+    Muted("Stay on this screen until it ends.")
 }
 
 @Composable
@@ -374,7 +374,7 @@ private fun Result(s: CognitiveSession, playsAfter: Int, onClose: () -> Unit) {
         Text("This test didn't count", style = MaterialTheme.typography.headlineSmall, color = Text1, textAlign = TextAlign.Center)
         VSpace(6.dp)
         Muted(
-            "A test needs at least ${BeatTheClock.MIN_TRIALS} reactions, with no more than a quarter of taps before Herc appears.",
+            "It needs ${BeatTheClock.MIN_TRIALS}+ reactions and few taps before Herc appears.",
             Modifier.padding(horizontal = 4.dp),
         )
     } else {
@@ -390,15 +390,15 @@ private fun Result(s: CognitiveSession, playsAfter: Int, onClose: () -> Unit) {
         val usual = BeatTheClock.usualMs(s)?.roundToInt()
         Muted(
             buildString {
-                append("50 means your usual speed, higher means faster.")
-                append(if (playsAfter > 1) " Today counts the middle score of your $playsAfter tests." else " Until Herc knows your speed, usual means a typical player.")
-                if (usual != null) append(" Your usual is about $usual ms.")
+                append("50 is your usual speed")
+                append(if (usual != null) " (about $usual ms)." else ".")
+                if (playsAfter > 1) append(" Today uses the middle of your $playsAfter tests.")
             },
             Modifier.padding(horizontal = 4.dp),
         )
     }
     VSpace(18.dp)
-    Section("Your test") {
+    Section("Your test", info = "Slow reactions and false starts are what tiredness looks like: attention slips, then you rush. Scored against your own usual speed on this device; until Herc knows it, a typical player's.") {
         Stat("Typical reaction", s.medianMs?.let { "${it.roundToInt()} ms" } ?: "–")
         Stat("Reactions", "${s.rounds.count { it.validity == com.hercules.shared.readiness.RoundValidity.VALID }}")
         Stat("Slow reactions (${BeatTheClock.LAPSE_MS} ms+)", s.lapses?.toString() ?: "–")
@@ -406,8 +406,6 @@ private fun Result(s: CognitiveSession, playsAfter: Int, onClose: () -> Unit) {
         if (s.energy != null || s.stress != null) {
             Stat("You felt", "energy ${s.energy?.let { "$it/5" } ?: "–"} · stress ${s.stress?.let { BeatTheClock.STRESS_FACES[it - 1] } ?: "–"}")
         }
-        VSpace(6.dp)
-        Muted("Slow reactions and false starts are what tiredness looks like: attention slips, then you rush.")
     }
     VSpace(18.dp)
     PrimaryButton("DONE", onClose)

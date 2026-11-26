@@ -60,6 +60,8 @@ adb shell am start -n com.hercules.app/com.hercules.mobile.ui.MainActivity --ez 
 - Stored scores keep their settings and engine version (`ConfigStamp`). `refresh()` recalculates now plus the previous
   `RECALC_DAYS` (2) days with each day's own settings; older days are never touched.
 - 10-day retention for raw data, nights, tests and scores; only calibration, settings and Moments are kept longer.
+  The watch keeps synced sensor samples 1 day. Only the phone calculates the score; the watch shows its own sensor
+  readings and the phone's score (`WatchStateSource`, `calculatesScore = false`).
 - A day's score starts at wake-up: between midnight and waking (no night recorded yet, before the usual wake time)
   no score is published (`REASON_BEFORE_WAKE`). Watch sleep is the longest episode in the window (awake gaps over
   60 min split episodes); a night in progress is not reported. A night must end at 03:00 or later (`EARLIEST_WAKE_H`);
@@ -70,7 +72,8 @@ adb shell am start -n com.hercules.app/com.hercules.mobile.ui.MainActivity --ez 
 - Phone and watch Reaction Test rules are identical; baselines are per device.
 - One source per signal per day, each with its own baseline (SPEC §2.11, §14). Sleep: staged Health Connect night →
   Hercules watch → unstaged HC → screen-use estimate (`ScreenSleep`, Usage Access; phone tier). Naps (other sleep
-  ≥ 15 min) also feed the model. HRV/resting HR: HC from a wearable → Hercules watch → HC recorded on a
+  ≥ 15 min; a night needs 60) also feed the model, and Home shows night + naps per day. HRV/resting HR: HC from a wearable → Hercules watch → HC recorded on a
   phone (half weight). Steps and light are shown, not scored. Without a watch, everything must still work from
   Health Connect and phone sensors.
+- Mood after a short night (`MoodNote` in `Coach.kt`, SPEC §2.16) is shown beside the score, never part of it.
 - The score is a wellness estimate: never present it as medical or a fitness-to-drive judgement.

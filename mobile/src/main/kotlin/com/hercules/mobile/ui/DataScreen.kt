@@ -265,7 +265,7 @@ fun DataScreen(g: MobileGraph, today: String, padding: PaddingValues, onOpenLega
             val rows = bests.map { Triple(it.label, it.value, shortDate(g.cognitive.dayKeys.startOf(it.dayKey) + 12 * 3_600_000L)) } +
                 records.filter { it.kind !in covered }.map { Triple(RecordText.label(it.kind), RecordText.value(it), null) }
             Section("Personal bests") {
-                if (rows.isEmpty()) Muted("None yet. Your best score, sleep, steps and Reaction Test appear after your first full day.")
+                if (rows.isEmpty()) Muted("None yet. They appear after your first full day.")
                 rows.forEachIndexed { i, (label, value, date) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -276,7 +276,7 @@ fun DataScreen(g: MobileGraph, today: String, padding: PaddingValues, onOpenLega
                     }
                     if (i < rows.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
                 }
-                if (rows.isNotEmpty()) { VSpace(6.dp); Muted("Your bests from the last 10 days.") }
+                if (rows.isNotEmpty()) { VSpace(6.dp); Muted("Last 10 days.") }
             }
         }
         item {
@@ -295,10 +295,10 @@ fun DataScreen(g: MobileGraph, today: String, padding: PaddingValues, onOpenLega
 
 /** Setup sub-pages: the deeper settings live one tap away so the main list stays short. */
 private enum class SetupPage(val title: String, val blurb: String) {
-    SENSORS("Sensors & data", "Every signal Herc uses and where it comes from: Health Connect, this phone, your watch."),
-    WEIGHTS("Score settings", "Tune how strongly each part moves your score."),
-    REMINDERS("Reminders", "Pick the nudges you want. Nothing more."),
-    WIDGETS("Home screen widgets", "Herc on your home screen, without opening the app."),
+    SENSORS("Sensors & data", "What Herc reads, and from where."),
+    WEIGHTS("Score settings", "How much each part moves your score."),
+    REMINDERS("Reminders", "Only the nudges you want."),
+    WIDGETS("Home screen widgets", "Your score on the home screen."),
     DATA("Clear data", "Erase everything and start fresh."),
 }
 
@@ -392,11 +392,9 @@ private fun HealthBlock(g: MobileGraph, caps: List<CapabilityState>, onChanged: 
     val missingRequired = caps.filter { it.capability.required && it.status == CapabilityStatus.PERMISSION_REQUIRED }
     val missingOptional = caps.filter { !it.capability.required && it.status == CapabilityStatus.PERMISSION_REQUIRED }
     val allGood = state == HealthConnectState.AVAILABLE && missingRequired.isEmpty()
-    Section("Health Connect", trailing = { Pill(if (allGood) "Connected" else "Needs attention", if (allGood) Cyan else Amber) }) {
+    Section("Health Connect", info = "Brings in sleep, heart and activity from your other apps and devices. Hercules only reads; it never writes back.", trailing = { Pill(if (allGood) "Connected" else "Needs attention", if (allGood) Cyan else Amber) }) {
         when (state) {
             HealthConnectState.AVAILABLE -> {
-                Muted("Health Connect brings in sleep, heart and activity from your other apps and devices. Hercules only reads from it and never writes anything back.")
-                VSpace(10.dp)
                 if (missingRequired.isNotEmpty() || missingOptional.isNotEmpty() || moreMissing) {
                     Button(
                         onClick = { launcher.launch(g.healthConnect.permissionsToRequest()) },
@@ -404,7 +402,7 @@ private fun HealthBlock(g: MobileGraph, caps: List<CapabilityState>, onChanged: 
                         colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
                     ) { Text(if (missingRequired.size == HealthPermissions.required.size) "CONNECT HEALTH CONNECT" else "REVIEW PERMISSIONS", letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold) }
                     VSpace(6.dp)
-                    Muted("Declined twice? Android stops asking. Tap Open Health Connect below and allow Hercules there.")
+                    Muted("Declined twice? Allow Hercules in Health Connect below.")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
@@ -424,15 +422,15 @@ private fun HealthBlock(g: MobileGraph, caps: List<CapabilityState>, onChanged: 
                     }) { Text(if (importing) "SYNCING…" else "SYNC NOW", letterSpacing = 1.2.sp, fontSize = 12.sp) }
                 }
                 Muted(
-                    if (bgMissing) "New data comes in each time you open Hercules. To keep it coming while Hercules is closed, allow background reading under Review permissions."
-                    else "New data comes in automatically: each time you open Hercules, and about every 15 minutes in the background.",
+                    if (bgMissing) "Syncs only while open. Allow background reading under Review permissions."
+                    else "Syncs on open and about every 15 min.",
                 )
                 VSpace(6.dp)
                 LastText("Last sync: " + (lastImport?.let { DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: "never"))
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Cyan) }
             }
             HealthConnectState.NOT_INSTALLED, HealthConnectState.UPDATE_REQUIRED -> {
-                Muted(if (state == HealthConnectState.NOT_INSTALLED) "Health Connect isn't installed yet. It pulls sleep, heart and activity from your other apps into Hercules." else "Health Connect needs an update before Hercules can read from it.")
+                Muted(if (state == HealthConnectState.NOT_INSTALLED) "Install Health Connect to bring in sleep, heart and activity." else "Health Connect needs an update before Hercules can read from it.")
                 VSpace(10.dp)
                 Button(
                     onClick = {
@@ -443,7 +441,7 @@ private fun HealthBlock(g: MobileGraph, caps: List<CapabilityState>, onChanged: 
                     colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
                 ) { Text(if (state == HealthConnectState.NOT_INSTALLED) "INSTALL HEALTH CONNECT" else "UPDATE HEALTH CONNECT", letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold) }
             }
-            HealthConnectState.UNSUPPORTED -> Muted("Health Connect isn't available on this phone. The Hercules watch can still cover sleep and heart rate.")
+            HealthConnectState.UNSUPPORTED -> Muted("Not available on this phone. The Hercules watch can cover sleep and heart rate.")
         }
     }
 }
@@ -455,46 +453,55 @@ private fun HealthBlock(g: MobileGraph, caps: List<CapabilityState>, onChanged: 
 @Composable
 private fun ScreenSleepCard(g: MobileGraph) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var allowed by remember { mutableStateOf(g.screenSleep.allowed()) }
+    var enabled by remember { mutableStateOf(g.screenSleep.enabled()) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(lifecycle) {
         lifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             val now = g.screenSleep.allowed()
-            if (now && !allowed) { g.screenSleep.update(); g.refreshAndPushToWatch() }
+            if (now && !allowed && enabled) { g.screenSleep.update(); g.refreshAndPushToWatch() }
             allowed = now
         }
     }
+    val on = enabled && allowed
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Panel).border(1.dp, Hairline, RoundedCornerShape(6.dp)).padding(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Smartphone, null, tint = if (allowed) Cyan else Text2, modifier = Modifier.size(20.dp))
+        // The setting: Hercules' own on/off.
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.Smartphone, null, tint = if (on) Cyan else Text2, modifier = Modifier.padding(top = 2.dp).size(20.dp))
             HSpace(12.dp)
             Column(Modifier.weight(1f)) {
                 Text("Sleep from screen use", style = MaterialTheme.typography.bodyLarge, color = Text1)
-                Muted("For nights without watch sleep.")
+                Muted("Use alternative sleep duration estimation based on phone inactivity (screen-off time). Only applicable when Watch data is unavailable.")
             }
-            Pill(if (allowed) "On" else "Off", if (allowed) Cyan else Text2)
+            HSpace(8.dp)
+            Switch(
+                checked = on,
+                onCheckedChange = { want ->
+                    enabled = want
+                    scope.launch {
+                        g.screenSleep.setEnabled(want)
+                        g.refreshAndPushToWatch()
+                    }
+                    if (want && !allowed) runCatching { ctx.startActivity(g.screenSleep.settingsIntent()) }
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Cyan, uncheckedThumbColor = Text2, uncheckedTrackColor = Panel, uncheckedBorderColor = Hairline),
+            )
         }
+        // The permission it needs, apart from the switch.
         VSpace(10.dp)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-        VSpace(8.dp)
-        ScreenFact("How", "Between screen off at night → first screen unlock in the morning = estimated sleep duration.")
-        ScreenFact("When", "Only when your watch has no sleep for that night.")
-        VSpace(10.dp)
-        if (allowed) {
-            OutlinedButton(
-                onClick = { runCatching { ctx.startActivity(g.screenSleep.settingsIntent()) } },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp),
-            ) { Text("MANAGE IN ANDROID SETTINGS", color = Cyan, letterSpacing = 1.2.sp, fontSize = 12.sp) }
-        } else {
-            Button(
-                onClick = { runCatching { ctx.startActivity(g.screenSleep.settingsIntent()) } },
-                modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(6.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
-            ) { Text("TURN ON", letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold) }
-            VSpace(6.dp)
-            Muted("In the list that opens, find Hercules and switch it on.")
+        VSpace(6.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Usage access", style = MaterialTheme.typography.bodyMedium, color = Text1)
+                Muted(if (allowed) "Allowed in Android settings" else "Needed. Find Hercules in the list and allow it.")
+            }
+            TextButton(onClick = { runCatching { ctx.startActivity(g.screenSleep.settingsIntent()) } }) {
+                Text(if (allowed) "MANAGE" else "ALLOW", color = Cyan, letterSpacing = 1.2.sp, fontSize = 12.sp)
+            }
         }
     }
 }
@@ -547,14 +554,13 @@ private fun SensorsBlock(
         Signal(SignalKind.LIGHT, Icons.Rounded.LightMode, "Ambient light", listOf(Src.Phone(light, lux))),
     )
     val live = signals.count { it.live }
-    Section("Signals", trailing = { Text("$live/${signals.size} live", fontFamily = Mono, fontSize = 12.sp, color = if (live > 0) Cyan else Text2) }) {
-        Muted("What feeds your score. One live source per signal is enough. Tap a signal to see its last 7 days and its watch settings.")
+    Section("Signals", info = "What feeds your score. One live source per signal is enough. Tap a signal for its last 7 days and watch settings.", trailing = { Text("$live/${signals.size} live", fontFamily = Mono, fontSize = 12.sp, color = if (live > 0) Cyan else Text2) }) {
         VSpace(6.dp)
         signals.forEach { s ->
             SignalRow(s, latest[s.kind]) { onOpen(s.kind) }
         }
         if (light?.status == CapabilityStatus.AVAILABLE || light?.status == CapabilityStatus.NO_RECENT_DATA) {
-            Muted("Light: ${(luxCount ?: 0L).grouped()} readings in the last 24 h, taken while Hercules is open plus the odd background check. Gaps never count as darkness.")
+            Muted("Light: ${(luxCount ?: 0L).grouped()} readings in 24 h. Gaps never count as darkness.")
         }
         VSpace(14.dp)
         WatchBlock(watches, nearby, lastSync, cap(SensorCapability.PAIRED_WATCH))
@@ -571,8 +577,7 @@ private fun SensorsBlock(
         Signal(SignalKind.GLUCOSE, Icons.Rounded.Bloodtype, "Glucose", listOf(Src.Hc(cap(SensorCapability.HC_BLOOD_GLUCOSE)))),
     )
     val extrasLive = extras.count { it.live }
-    Section("Optional extras", trailing = { Text("$extrasLive/${extras.size} live", fontFamily = Mono, fontSize = 12.sp, color = if (extrasLive > 0) Cyan else Text2) }) {
-        Muted("These never add points. They lower the score only when clearly off your usual, such as a raised breathing rate or low glucose. Low glucose also shows a warning on Home.")
+    Section("Optional extras", info = "These never add points. They lower the score only when clearly off your usual, such as a raised breathing rate or low glucose. Low glucose also shows a warning on Home.", trailing = { Text("$extrasLive/${extras.size} live", fontFamily = Mono, fontSize = 12.sp, color = if (extrasLive > 0) Cyan else Text2) }) {
         VSpace(6.dp)
         extras.forEach { SignalRow(it, latest[it.kind]) { onOpen(it.kind) } }
     }
@@ -649,23 +654,26 @@ private fun WatchBlock(watches: List<String>?, nearby: Boolean, lastSync: Long?,
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Panel).border(1.dp, Hairline, RoundedCornerShape(6.dp)).padding(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Watch, null, tint = if (linked) Cyan else Text2, modifier = Modifier.size(20.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.Watch, null, tint = if (linked) Cyan else Text2, modifier = Modifier.padding(top = 2.dp).size(20.dp))
             HSpace(12.dp)
+            // Status on its own line under the text: a long label ("Temporarily unavailable") beside it squeezed the
+            // title and description into a narrow column.
             Column(Modifier.weight(1f)) {
                 Text(watches?.takeIf { it.isNotEmpty() }?.joinToString() ?: "Hercules watch", style = MaterialTheme.typography.bodyLarge, color = Text1)
-                Muted(if (linked) "Its readings show under each signal above. Choose what it records on each signal's page." else "Optional. Adds sleep tracking and the Reaction Test on your wrist.")
+                Muted(if (linked) "Readings show under each signal above." else "Optional. Sleep and the Reaction Test on your wrist.")
+                VSpace(8.dp)
+                Pill(
+                    when {
+                        cap?.status == CapabilityStatus.HARDWARE_UNAVAILABLE -> "No watch"
+                        overWifi -> "Over Wi-Fi"
+                        !watches.isNullOrEmpty() -> "Linked"
+                        cap != null -> cap.status.label
+                        else -> "Offline"
+                    },
+                    if (overWifi) Amber else if (!watches.isNullOrEmpty()) Cyan else cap?.status?.tint ?: Text2,
+                )
             }
-            Pill(
-                when {
-                    cap?.status == CapabilityStatus.HARDWARE_UNAVAILABLE -> "No watch"
-                    overWifi -> "Over Wi-Fi"
-                    !watches.isNullOrEmpty() -> "Linked"
-                    cap != null -> cap.status.label
-                    else -> "Offline"
-                },
-                if (overWifi) Amber else if (!watches.isNullOrEmpty()) Cyan else cap?.status?.tint ?: Text2,
-            )
         }
         if (overWifi) {
             VSpace(8.dp)
@@ -782,8 +790,8 @@ private fun WidgetsBlock() {
         }
         VSpace(4.dp)
         Muted(
-            if (manual) "Your launcher can't add widgets from an app. Long-press an empty spot on your home screen, tap Widgets, and find Hercules."
-            else "Your phone asks you to confirm and pick a spot. Widgets update whenever your score does.",
+            if (manual) "Long-press your home screen, tap Widgets, find Hercules."
+            else "Updates whenever your score does.",
         )
         confirm?.let { k ->
             androidx.compose.material3.AlertDialog(
@@ -804,7 +812,7 @@ private fun WidgetsBlock() {
         // Xiaomi's launcher silently refuses until Hercules may add to the home screen ("Home screen shortcuts").
         if (tried && xiaomi) {
             VSpace(10.dp)
-            Muted("Nothing appeared? Xiaomi blocks this until you allow it: Other permissions › Home screen shortcuts › Allow. Then tap ADD again.")
+            Muted("Nothing appeared? On Xiaomi allow Other permissions › Home screen shortcuts, then tap ADD again.")
             VSpace(8.dp)
             androidx.compose.material3.OutlinedButton(
                 onClick = { openXiaomiPermissions(ctx) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp),
@@ -876,8 +884,7 @@ private fun AssessmentsBlock(g: MobileGraph, today: String, onPlay: () -> Unit) 
 @Composable
 private fun TuningBlock(g: MobileGraph) {
     val cal by remember { g.cognitive.store.observeCalibration() }.collectAsStateWithLifecycle(Calibration())
-    Section("Personal tuning") {
-        Muted("After ${Calibrator.MIN_SESSIONS} Reaction Tests, Hercules learns when your body clock peaks and how much each recovery signal matters for you, using your tests from the last 10 days.")
+    Section("Personal tuning", info = "After ${Calibrator.MIN_SESSIONS} Reaction Tests, Hercules learns when your body clock peaks and how much each recovery signal matters for you, from your last 10 days of tests.") {
         VSpace(10.dp)
         Row(Modifier.fillMaxWidth()) {
             LabeledValue("Tests", "${minOf(cal.sessions, Calibrator.MIN_SESSIONS)} / ${Calibrator.MIN_SESSIONS}", Modifier.weight(1f))
@@ -908,24 +915,23 @@ private fun WeightsBlock(g: MobileGraph) {
 
     if (notice) {
         Section("Your old weights were reset") {
-            Muted("The score now works differently: sleep and your body clock predict alertness, recovery signals can lower it, and a recent Reaction Test is blended in. Percentage weights no longer apply, so you start from the recommended settings.")
+            Muted("The score works differently now, so percentage weights no longer apply. You're back on the recommended settings.")
         }
         VSpace(18.dp)
     }
     ModelFormula()
     VSpace(18.dp)
-    Section("Settings", trailing = { Pill(if (active.isDefault) "Recommended" else "Custom", if (active.isDefault) Cyan else Brand) }) {
-        Muted("Each slider turns one part of the formula up or down; the model itself stays the same. 1.0× is the research default. Any change lowers confidence by 5 points, since the settings are no longer the tested ones.")
+    Section("Settings", info = "Each slider turns one part of the formula up or down; the model stays the same. 1.0× is the research default. Any change lowers confidence by 5 points.", trailing = { Pill(if (active.isDefault) "Recommended" else "Custom", if (active.isDefault) Cyan else Brand) }) {
+        Muted("1.0× is the research default. Tap (i) for what each one does.")
         VSpace(12.dp)
         @Composable
         fun row(label: String, symbol: String, hint: String, value: Double, range: ClosedFloatingPointRange<Float>, steps: Int, text: (Double) -> String, set: (Double) -> ScoreSettings) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, color = Text1)
-                HSpace(8.dp)
+                InfoDot(hint)
                 Text(subscripts(symbol), fontFamily = Mono, fontSize = 12.sp, color = Cyan, modifier = Modifier.weight(1f))
                 Text(text(value), fontFamily = Mono, fontSize = 14.sp, color = Text1)
             }
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = Text2)
             Slider(
                 value = value.toFloat(), onValueChange = { draft = set((it * 10).roundToInt() / 10.0); saved = null }, valueRange = range, steps = steps,
                 colors = SliderDefaults.colors(thumbColor = Cyan, activeTrackColor = Cyan, inactiveTrackColor = Hairline, activeTickColor = Ink, inactiveTickColor = Hairline),
@@ -941,7 +947,7 @@ private fun WeightsBlock(g: MobileGraph) {
         VSpace(6.dp)
         Eyebrow("Optional sensors", color = Text1)
         VSpace(2.dp)
-        Muted("Used only when they send data. Like the others, they can only lower the score.")
+        Muted("Used only when they send data. They can only lower the score.")
         VSpace(8.dp)
         row("Glucose sensitivity", "w_glu", "How much glucose below your usual lowers the score. A low under 3.9 mmol/L always counts.", draft.glucose, 0f..2f, 19, x) { draft.copy(glucose = it) }
         row("Blood oxygen sensitivity", "w_spo2", "How much overnight blood oxygen below your usual lowers the score.", draft.oxygen, 0f..2f, 19, x) { draft.copy(oxygen = it) }
@@ -1039,7 +1045,7 @@ private fun baselineValue(b: StoredBaseline): String = when (b.metric) {
 @Composable
 private fun BaselinesBlock(g: MobileGraph) {
     val list by remember { g.cognitive.store.observeBaselines() }.collectAsStateWithLifecycle(emptyList())
-    Section("Personal baselines") {
+    Section("Personal baselines", info = "Your own average and spread over the last 10 days. A signal is compared once it has 5 days. Each source and each device's Reaction Test keeps its own baseline. Changing settings never resets them.") {
         if (list.isEmpty()) Muted("These appear after your first score.")
         list.forEachIndexed { i, b ->
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1055,7 +1061,6 @@ private fun BaselinesBlock(g: MobileGraph) {
             if (i < list.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
         }
         VSpace(6.dp)
-        Muted("Your own average and spread over the last 10 days. A signal is compared once it has 5 days. Each source (watch or phone) and each device's Reaction Test keeps its own baseline. Changing settings never resets them.")
     }
 }
 
@@ -1065,7 +1070,7 @@ private fun DataBlock(g: MobileGraph, onCleared: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     Section("Local data") {
-        Muted("Everything stays on this phone and your watch. Nothing goes to the cloud.")
+        Muted("Stays on this phone and your watch. Nothing goes to the cloud.")
         VSpace(10.dp)
         OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, Color(0xFFFF4D6D).copy(alpha = 0.6f))) {
             Icon(Icons.Rounded.DeleteForever, null, tint = Color(0xFFFF4D6D), modifier = Modifier.size(18.dp))
@@ -1120,7 +1125,7 @@ private fun RemindersBlock(g: MobileGraph) {
                 HSpace(10.dp)
                 Column(Modifier.weight(1f)) {
                     Text("Reminders are off", style = MaterialTheme.typography.bodyMedium, color = Text1)
-                    Muted("Turn on notifications to get your morning score and bedtime nudge.")
+                    Muted("Turn on notifications for your morning score and bedtime nudge.")
                 }
                 TextButton(onClick = {
                     if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -1136,7 +1141,7 @@ private fun RemindersBlock(g: MobileGraph) {
         ReminderRow(Icons.Rounded.RateReview, "After a Moment", "One tap to say how you did.", prefs.reflect) { update(prefs.copy(reflect = it)) }
         ReminderRow(Icons.Rounded.Bolt, "Peak window", "When your sharpest hours begin.", prefs.focus) { update(prefs.copy(focus = it)) }
         VSpace(6.dp)
-        Muted("If you wear your watch, reminders come to your wrist instead of your phone.")
+        Muted("With your watch on, reminders go to your wrist.")
     }
 }
 

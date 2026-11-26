@@ -98,4 +98,13 @@ class CoachTest {
         assertTrue(!NudgeRouting.watchShouldPost(null, 1_000))
         assertTrue(NudgeRouting.phoneShouldPost(null, 1_000))
     }
+
+    @Test fun aShortNightFlagsMoodButANormalOneDoesNot() {
+        fun night(min: Int) = com.hercules.shared.cognitive.SleepNight("2026-11-26", 0, min * 60_000L, min)
+        assertEquals(null, coach.moodNote(night(7 * 60), 7 * 60 + 30, feltLow = false))
+        assertEquals(295, coach.moodNote(night(295), null, feltLow = false)?.sleptMinutes, "4h 55m is short")
+        // 6h 20m is fine for most, but 1h 40m under a usual 8 h still counts.
+        assertTrue(coach.moodNote(night(380), 480, feltLow = true)!!.text.contains("check-in"))
+        assertEquals(null, coach.moodNote(null, 480, feltLow = true), "no night, no note")
+    }
 }

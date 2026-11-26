@@ -5,6 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -197,18 +201,65 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = LocalSub
 
 /** Section = a cyan tick, an eyebrow title and a hairline. No card. */
 @Composable
-fun Section(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun Section(
+    title: String, modifier: Modifier = Modifier, info: String? = null,
+    trailing: @Composable (() -> Unit)? = null, content: @Composable () -> Unit,
+) {
     Column(modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 3.dp, height = 12.dp).background(Cyan))
             HSpace(10.dp)
-            Eyebrow(title, color = Text1, modifier = Modifier.weight(1f))
+            Eyebrow(title, color = Text1)
+            info?.let { InfoDot(it) }
+            Spacer(Modifier.weight(1f))
             trailing?.invoke()
         }
         VSpace(10.dp)
         Box(Modifier.fillMaxWidth().height(1.dp).background(LocalRule.current))
         VSpace(14.dp)
         content()
+    }
+}
+
+/**
+ * A small (i) that opens a bubble with [text] on tap; tap anywhere to close. Keeps explanations one tap away
+ * instead of always on screen.
+ */
+@Composable
+fun InfoDot(text: String, modifier: Modifier = Modifier, tint: Color = Text2) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(modifier) {
+        Icon(
+            androidx.compose.material.icons.Icons.Outlined.Info, "More info", tint = tint,
+            modifier = Modifier.size(30.dp).clip(CircleShape).clickable { open = !open }.padding(7.dp),
+        )
+        if (open) {
+            androidx.compose.ui.window.Popup(
+                popupPositionProvider = BelowAnchor,
+                onDismissRequest = { open = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+            ) {
+                Box(
+                    Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A3350))
+                        .border(1.dp, Cyan.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).clickable { open = false }.padding(12.dp),
+                ) { Text(text, style = MaterialTheme.typography.bodyMedium, color = Text1) }
+            }
+        }
+    }
+}
+
+/** Under the anchor, centred on it and kept 12dp inside the screen; above it if there is no room below. */
+private object BelowAnchor : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize,
+    ): androidx.compose.ui.unit.IntOffset {
+        val margin = 36
+        val x = (anchorBounds.center.x - popupContentSize.width / 2)
+            .coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin))
+        val below = anchorBounds.bottom + 4
+        val y = if (below + popupContentSize.height <= windowSize.height) below else (anchorBounds.top - popupContentSize.height - 4).coerceAtLeast(0)
+        return androidx.compose.ui.unit.IntOffset(x, y)
     }
 }
 

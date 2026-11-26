@@ -220,7 +220,10 @@ private fun lowestWindow(points: List<Pair<Long, Double>>): Double? {
 fun SignalHistoryTable(g: MobileGraph, kind: SignalKind) {
     val rows by produceState<List<DayRow>?>(null, kind) { value = runCatching { signalHistory(g, kind) }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxWidth()) {
-        Muted("${kind.cellHint}, per part of the day. Night 00–06, morning 06–12, afternoon 12–18, evening 18–24. Empty means no reading.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Muted("${kind.cellHint}, per part of the day.")
+            InfoDot("Night 00–06, morning 06–12, afternoon 12–18, evening 18–24. Empty means no reading.")
+        }
         Box(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
             Box(Modifier.width(76.dp))

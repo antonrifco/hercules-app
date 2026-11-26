@@ -182,8 +182,11 @@ class PassiveDataService : PassiveListenerService() {
         Log.i(TAG, "Activity state -> ${info.userActivityState.name}")
         runBlocking(Dispatchers.IO) {
             g.repo.insertSamples(listOf(sample))
-            // Waking up is the moment a new readiness score becomes meaningful.
-            if (sample.value == ActivityState.AWAKE) runCatching { g.cognitive.refresh() }
+            // Waking up ends the night: work it out here and hand it to the phone, which then calculates the score.
+            if (sample.value == ActivityState.AWAKE) {
+                runCatching { g.cognitive.refreshOwnSleep() }
+                com.hercules.wear.sync.SyncWorker.runNow(applicationContext)
+            }
         }
     }
 }

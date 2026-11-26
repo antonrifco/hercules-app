@@ -11,12 +11,9 @@ import com.hercules.shared.readiness.DeviceKind
 import kotlinx.coroutines.tasks.await
 
 /**
- * What the watch shows: the phone's view (it has Health Connect, the moments and the full history) when it is
- * fresh, otherwise a state computed on the watch from its own data. The watch therefore keeps working without the
- * phone, just without the moments.
- *
- * A Reaction Test session played on the watch counts at once here, so the score and next step update before the
- * phone has had a chance to reply.
+ * What the watch shows. Its own sensors give the measurements (pulse, steps, last night's sleep). The score, next
+ * step, peak and Moments are the phone's (it keeps the longer history and Health Connect); the watch stores the
+ * last one it got and shows it. Without a score from the phone today, the watch shows none.
  */
 class WatchStateSource(context: Context, private val cognitive: CognitiveService) {
     private val ctx = context.applicationContext
@@ -40,49 +37,29 @@ class WatchStateSource(context: Context, private val cognitive: CognitiveService
             .onFailure { Log.w(TAG, "no phone state", it) }
             .getOrNull()
         val today = cognitive.today()
-        // Follow the phone's score settings so both devices score the same way.
+        // Follow the phone's score settings and tuning: a Reaction Test on the watch is scored with them.
         fromPhone?.scoreSettings?.let { s -> runCatching { if (cognitive.store.scoreSettings() != s) cognitive.store.saveScoreSettings(s) } }
-        // Same for the personal tuning, unless the watch has counted more tests itself (phone out of reach for a while).
         fromPhone?.calibration?.let { c ->
             runCatching { val mine = cognitive.store.calibration(); if (c != mine && c.sessions >= mine.sessions) cognitive.store.saveCalibration(c) }
         }
-        val lastLocal = runCatching { cognitive.store.sessionsFrom(cognitive.dayKeys.startOf(today)).maxOfOrNull { it.endMs } }.getOrNull()
-        val phoneFresh = fromPhone != null && nowMs - fromPhone.updatedMs < STALE_MS && fromPhone.evaluation?.dayKey == today
-        val localNewer = lastLocal != null && lastLocal > (fromPhone?.updatedMs ?: 0L)
-        if (phoneFresh && !localNewer) return fromPhone!!
-
-        val local = runCatching { cognitive.refresh() }.getOrNull()
-        val onWatch = runCatching { cognitive.watchState() }.getOrNull() // moments stored on the watch (demo)
-        val phoneUpcoming = fromPhone?.upcoming.orEmpty().filter { it.event.startMs > nowMs - 3 * HOUR_MS }
-        val upcoming = phoneUpcoming.ifEmpty { onWatch?.upcoming.orEmpty() }
-        // The phone sees Health Connect; prefer its evaluation for today unless it has none.
-        val phoneEval = fromPhone?.evaluation?.takeIf { it.dayKey == today }
-        val evaluation = if (phoneEval?.readiness != null || local == null) phoneEval ?: local else local
-        val sleep = runCatching { cognitive.store.sleep(today) }.getOrNull()
-        val reflected = fromPhone?.reflectedIds.orEmpty()
-        val wakeMs = fromPhone?.wakeMs?.takeIf { phoneFresh } ?: cognitive.wakeMs(today)
-        val plays = maxOf(fromPhone?.playsToday?.takeIf { phoneFresh } ?: 0, cognitive.playsToday(today))
-        val peak = fromPhone?.peak ?: cognitive.store.latestPeak()
-        val brief = runCatching {
-            cognitive.daily.brief(
-                nowMs = nowMs, r = evaluation?.readiness, lastNight = sleep, events = emptyList(), reflectedIds = reflected,
-                baselineWakeMinute = cognitive.typicalWakeMinute(today), wakeMs = wakeMs, peak = peak, playsToday = plays,
-                insufficientReason = evaluation?.calc?.insufficientReason,
-            )
-        }.getOrNull()
+        // Measurements come from this watch's own sensors. The score and everything worked out from it (next step,
+        // peak, mood) come from the phone, which has the full history; the watch only stores and shows them.
+        val night = runCatching { cognitive.refreshOwnSleep(nowMs) }.getOrNull()
+        val todays = fromPhone?.takeIf { it.evaluation?.dayKey == today }
         return WatchState(
-            readiness = evaluation?.readiness,
-            nextEvent = upcoming.firstOrNull() ?: onWatch?.nextEvent,
+            readiness = todays?.readiness,
+            nextEvent = fromPhone?.upcoming?.firstOrNull { it.event.startMs > nowMs - 3 * HOUR_MS },
             updatedMs = nowMs,
-            upcoming = upcoming,
-            sleepMinutes = sleep?.asleepMinutes ?: fromPhone?.sleepMinutes,
-            brief = brief,
-            reflectedIds = reflected,
+            upcoming = fromPhone?.upcoming.orEmpty().filter { it.event.startMs > nowMs - 3 * HOUR_MS },
+            sleepMinutes = night?.asleepMinutes,
+            brief = todays?.brief,
+            reflectedIds = fromPhone?.reflectedIds.orEmpty(),
             reminders = fromPhone?.reminders ?: com.hercules.shared.cognitive.NudgePrefs(),
-            evaluation = evaluation,
-            peak = peak,
-            playsToday = plays,
-            wakeMs = wakeMs,
+            evaluation = todays?.evaluation,
+            peak = fromPhone?.peak,
+            ended = fromPhone?.ended.orEmpty(),
+            playsToday = maxOf(todays?.playsToday ?: 0, runCatching { cognitive.playsToday(today) }.getOrDefault(0)),
+            wakeMs = todays?.wakeMs ?: night?.endMs,
         )
     }
 
@@ -102,7 +79,6 @@ class WatchStateSource(context: Context, private val cognitive: CognitiveService
     private companion object {
         const val TAG = "HerculesState"
         const val HOUR_MS = 3_600_000L
-        const val STALE_MS = 6 * HOUR_MS
         const val KEY_STATE = "state"
     }
 }

@@ -28,7 +28,7 @@ Hercules answers three questions, in three menus:
 
 ## 2. Daily flow
 
-1. **Data arrives on its own.** Health Connect is read when the app opens, every 5 minutes while it is open, and about every 15 minutes in the background (the watch records its sensors continuously and hands new readings to the phone within about 10 minutes; the phone also asks the watch for them every 15 minutes while it is connected). Every new batch of data recalculates the score. "Sync now" is optional. The Hercules watch is one more provider.
+1. **Data arrives on its own.** Health Connect is read when the app opens, every 5 minutes while it is open, and about every 15 minutes in the background (the watch records its sensors continuously, shows its own readings, and hands them to the phone within about 10 minutes; only the phone calculates the score, the watch shows it; the phone also asks the watch for them every 15 minutes while it is connected). Every new batch of data recalculates the score. "Sync now" is optional. The Hercules watch is one more provider.
 2. **A score appears from the first night or test.** One night of sleep or one Reaction Test is enough. The confidence line under the score says how far to trust it.
 3. **Reaction Test (optional, any time, 3 minutes).** A reaction test modelled on the brief Psychomotor Vigilance Test (PVT-B), the standard measure of how tiredness slows attention. Herc pops up every 1 to 4 seconds; tap anywhere as fast as you can, 45 times (about 3 minutes). The screen shows how far you are ("3 of 45") and a timer that runs from Herc's appearance until your tap. Tapping before he appears is a false start. The test score compares your reaction speed with your usual (50 = usual) and shows your typical reaction time, slow reactions (500 ms+) and false starts. The first test is scored against a typical-player reference; from the fourth on, against your own usual; from five tests in 10 days, it is your rank among them. For 2 hours after a test, it makes up 60% of your score. Phone and watch keep separate baselines, since their screens respond differently.
 4. **One next step.** The coach (`Coach.kt`) picks the single most useful action: play, prepare for a Moment, reflect on one, sleep earlier, or use your peak window. Phone and watch say the same thing.
@@ -88,6 +88,7 @@ and lists every part.
   stood 6 hours after waking). Older days are never rewritten.
 - **10 days only.** Everything older than 10 days is deleted from your devices, day by day. Only the tuning numbers
   and your settings are kept.
+- **Mood after a short night:** under 6 h of sleep (or 90 min under your usual), Home and the watch say mood may dip today: after one short night, mood and social energy drop more than focus. Not part of the score.
 - **Today tiles** (steps, distance, resting and peak pulse, energy, floors) come from Health Connect's totals or the Hercules watch, whichever recorded more, and have their own **Sync** button. Steps, activity and light are shown, not scored.
 
 ## 5. Peak Cognitive Window

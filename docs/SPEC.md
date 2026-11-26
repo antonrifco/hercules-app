@@ -147,7 +147,8 @@ c(t) = sin(2π·(t − φ)/24),   η_s = A_c/(A_c − 1)·η_w,   A_c = 20.2/24
 - φ is moved by (usual wake time − 07:30), since the paper's subjects woke around then [Design]; calibration then fits
   it (§2.7). κ's effect can be scaled (calibration × the body-clock slider; 1 = the paper).
 - Sleep episodes: the resolved main nights (§14 precedence), plus naps: any other Health Connect session or watch
-  sleep episode of 15 minutes or more that doesn't overlap a night. A missing night after the first recorded one is
+  sleep episode of 15 minutes or more that doesn't overlap a night (a night itself needs 60 minutes asleep). Home shows
+  a day's sleep as its night plus that day's naps, in the tiles and the 10-day chart. A missing night after the first recorded one is
   filled with the usual window (median wake time and time in bed) [Design]. Sleep debt carries over automatically.
 
 ## 2.3 From lapses to predicted alertness
@@ -245,7 +246,8 @@ weights sees a one-time notice on the settings page.
 The first case that fits [Design]:
 
 1. Entered or phone-estimated sleep: an unstaged Health Connect session, or Hercules' own screen-use estimate
-   (optional Usage Access, Setup › Sensors & data). The estimate is the longest stretch from the screen going off to
+   (Setup › Sensors & data: an in-app on/off switch, on by default, plus Android's Usage Access permission; switching
+   it off deletes the stored screen-use nights). The estimate is the longest stretch from the screen going off to
    the first unlock between 18:00 and 14:00, 3–14 h long; checks under 10 minutes in the night don't split it and
    count as awake (`ScreenSleep`). Only screen on/off and lock-screen events are read, never app use. It ranks below
    every Health Connect session and the watch. The sleep model runs as normal; confidence at most Medium.
@@ -275,7 +277,8 @@ All data stays on the device; there is no server. Raw sensor values, nights, Hea
 daily summaries, evaluations and scores older than 10 days are deleted once a day (`CognitiveService.purgeOld`,
 `RetentionPolicy` for watch samples). The first Health Connect import reads 10 days. Baselines, the game percentile
 and calibration use the same window. Kept beyond it: calibration values, score settings, Moments with their tasks,
-ratings and snapshots, personal records.
+ratings and snapshots, personal records. On the watch, raw sensor samples are kept 1 day once the phone has them
+(unsent ones up to 10 days, so nothing is lost while out of reach).
 
 ## 2.13 Engine status and evidence
 
@@ -331,6 +334,15 @@ collected and shown, but are not part of the score. Scores stored by engine 4 ke
 ---
 
 # 4. Reaction Test
+
+## 2.16 Mood after a short night
+
+Not part of the score. One night of sleep loss lowers positive mood strongly (g ≈ −0.94) and raises negative mood
+moderately (g ≈ 0.45) (Tomaso et al., Sleep 2021; Palmer et al., Psychol Bull 2024), and makes people more socially
+withdrawn (Ben Simon & Walker, Nat Commun 2018), while measured vigilance after one night of ~5 h changes little. So
+Home (phone and watch) shows "Mood may dip today" when last night's sleep was under 6 h or at least 90 min under the
+median of the nights before (from 3 nights) [Design]. If today's check-in after a Reaction Test said energy 1–2 or
+stress 4–5, the note says so. The watch uses the phone's note when it has no night of its own.
 
 ## 4.1 Purpose
 
@@ -594,7 +606,10 @@ Sources are never summed. Health Connect has no heart or HRV sensor of its own; 
 
 The watch runs Reaction Test independently (same shared test loop, monotonic timing; leaving the app stops the test), collects
 supported data with `PassiveMonitoringClient` (batched, unpredictable delivery), stores everything locally first,
-and keeps working without the phone. `MeasureClient` is only for short explicit measurements and `ExerciseClient`
+and hands it to the phone when connected. Measurements shown on the watch (pulse, steps, last night's sleep) come
+from its own sensors. The score is calculated only on the phone (`calculatesScore = false` on the watch); the watch
+stores the phone's latest state (score, next step, peak, mood, Moments) and shows it, and shows no score for a day
+the phone hasn't scored. A watch Reaction Test is scored on the watch (per-device baseline) and sent at once. `MeasureClient` is only for short explicit measurements and `ExerciseClient`
 only for explicit workouts. Missing capabilities are detected and handled without crashing.
 
 ---

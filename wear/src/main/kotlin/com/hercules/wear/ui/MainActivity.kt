@@ -427,6 +427,11 @@ internal fun HomeScreen(
                                 WEyebrow(if (brief.peakNow) "Peak now · until ${dk.clock(w.endMs)}" else "Peak ${dk.clock(w.startMs)}–${dk.clock(w.endMs)}", WCyan)
                             }
                         }
+                        // Mood after a short night: shown beside the score, never part of it.
+                        brief?.mood?.let { m ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(m.short, fontSize = 11.sp, color = androidx.compose.ui.graphics.Color(0xFFFFC857), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                     }
                 }
                 // 2 · What should I do next?

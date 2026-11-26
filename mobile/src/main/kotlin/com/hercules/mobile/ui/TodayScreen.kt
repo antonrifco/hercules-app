@@ -211,6 +211,25 @@ private fun GlucoseBanner(mmol: Double) {
     }
 }
 
+/** Mood after a short night (SPEC §2.16): beside the score, never part of it. */
+@Composable
+private fun MoodBanner(m: com.hercules.shared.cognitive.MoodNote) {
+    val c = Color(0xFFFFC857)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, c.copy(alpha = 0.6f)), RoundedCornerShape(10.dp))
+            .background(c.copy(alpha = 0.08f)).padding(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Herc(HercMood.LOW, size = 44.dp)
+        HSpace(12.dp)
+        Column(Modifier.weight(1f)) {
+            Text(m.title, style = MaterialTheme.typography.titleMedium, color = c)
+            VSpace(4.dp)
+            Text(m.text, style = MaterialTheme.typography.bodyMedium, color = Text1)
+        }
+    }
+}
+
 /**
  * A lifted panel behind a section, alternating with plain ones so a long Home reads in clear blocks.
  * [bright] uses a clearly lighter, cyan-edged surface for the sections that matter most.
@@ -248,6 +267,12 @@ fun TodayScreen(
 ) {
     val r = data.readiness
     val brief = data.brief
+    // Naps per day (same ones the model counts), so a day's sleep reads as night + naps. Re-read every 10 minutes.
+    val naps by androidx.compose.runtime.produceState(emptyMap<String, Int>(), data.today, data.sleepWeek, nowMs / 600_000) {
+        value = runCatching {
+            g.cognitive.napMinutes(g.cognitive.dayKeys.plusDays(data.today, -(RETENTION_DAYS - 1)), data.today)
+        }.getOrDefault(emptyMap())
+    }
     val summary by remember(data.today) { g.repo.observeDaily(data.today) }.collectAsStateWithLifecycle(null)
     val lastSync by g.lastWatchSync.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -274,6 +299,7 @@ fun TodayScreen(
             }
         })
         lowGlucose?.let { mmol -> add("glucose" to { GlucoseBanner(mmol) }) }
+        brief?.mood?.let { m -> add("mood" to { MoodBanner(m) }) }
         if (brief != null) {
             add("action" to {
                 ActionCard(brief.action, r?.band.mood()) { a ->
@@ -292,8 +318,8 @@ fun TodayScreen(
         if (showTonight) add("tonight" to { TonightCard(brief!!.sleep!!, r) })
         add("peak" to { PeakCard(data.peak, brief?.peak, brief?.peakNow == true, nowMs) })
         add("day" to { Banded(bright = true) { DayStrip(g.cognitive.dayKeys, data, nowMs) } })
-        add("sleep" to { SleepBlock(data.sleep, data.sleepWeek, data.today, g) })
-        if (data.trend.size >= 2) add("week" to { Banded { WeekBlock(data.trend, data.sleepWeek, data.today, g) } })
+        add("sleep" to { SleepBlock(data.sleep, data.sleepWeek, naps, data.today, g) })
+        if (data.trend.size >= 2) add("week" to { Banded { WeekBlock(data.trend, data.sleepWeek, naps, data.today, g) } })
         add("stats" to {
             TodayStats(summary, totals, syncing, lastHc, lastSync) {
                 syncing = true
@@ -352,18 +378,13 @@ private fun AssessCard(brief: DailyBrief, sessions: List<CognitiveSession>, onPl
     val runs = sessions.filter { it.valid }.sortedBy { it.endMs }
     val scored = runs.mapNotNull { it.cognitiveScore }
     val median = scored.takeIf { it.isNotEmpty() }?.sorted()?.let { l -> if (l.size % 2 == 1) l[l.size / 2] else (l[l.size / 2 - 1] + l[l.size / 2]) / 2 }
-    Section("Reaction Test", trailing = {
+    Section("Reaction Test", info = "A 3-minute test of how sharp you are. Out of 100: 50 is your usual speed, higher is faster. Today uses the middle score of your tests.", trailing = {
         Text(
             "${runs.size} ${if (runs.size == 1) "test" else "tests"} today",
             fontFamily = Mono, fontSize = 12.sp, color = Cyan,
         )
     }) {
-        Muted(
-            when {
-                runs.isEmpty() -> "A 3-minute reaction test that shows how sharp you are. Take it any time, as often as you like."
-                else -> "Out of 100: 50 is your usual speed, higher is faster. Today uses the middle score of your tests."
-            },
-        )
+        if (runs.isEmpty()) Muted("3 minutes. Any time, as often as you like.")
         if (runs.isNotEmpty()) {
             VSpace(12.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -494,7 +515,7 @@ internal fun ScoreBreakdown(calc: ReadinessCalculation) {
     val s = calc.stamp
     Muted(
         (if (s.configType == ConfigurationType.DEFAULT) "Recommended settings" else "Your custom settings") +
-            ". Missing data is left out, never counted as zero. A wellness estimate, not a medical or safety assessment.",
+            ". Missing data is left out, not counted as zero. A wellness estimate, not medical advice.",
     )
 }
 
@@ -616,7 +637,7 @@ private fun LearnContent(r: Readiness?) {
         VSpace(6.dp)
         Text(r?.learningNote ?: "Herc knows your normal. Fully calibrated.", style = MaterialTheme.typography.headlineSmall, color = Text1)
         VSpace(12.dp)
-        Muted("Hercules compares you with your own last 10 days. Heart signals count once they have 5 days of history, and Reaction Tests are ranked against your own from your 5th test. Until then, research reference values fill in.")
+        Muted("Herc compares you with your own last 10 days. Heart signals count after 5 days, Reaction Tests from your 5th test. Until then, research averages fill in.")
     }
 }
 
@@ -666,10 +687,10 @@ private fun Tips(tips: List<Suggestion>) {
 
 
 @Composable
-private fun SleepBlock(sleep: SleepNight?, week: List<SleepNight>, today: String, g: MobileGraph) {
+private fun SleepBlock(sleep: SleepNight?, week: List<SleepNight>, naps: Map<String, Int>, today: String, g: MobileGraph) {
     val dk = g.cognitive.dayKeys
     var correcting by remember { mutableStateOf(false) }
-    Section("Sleep", trailing = {
+    Section("Sleep", info = "Hours asleep per day, last $RETENTION_DAYS days: the night you woke from plus that day's naps. Dashed line: 7h target. Sleep comes from Health Connect, the Hercules watch or your screen use.", trailing = {
         TextButton(onClick = { correcting = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Icon(if (sleep == null) Icons.Rounded.Add else Icons.Rounded.Edit, null, modifier = Modifier.size(14.dp))
             HSpace(4.dp)
@@ -677,13 +698,21 @@ private fun SleepBlock(sleep: SleepNight?, week: List<SleepNight>, today: String
         }
     }) {
         if (sleep == null) {
-            Muted("No sleep recorded last night. It comes in from Health Connect, the Hercules watch or your screen use. You can also add it yourself.")
+            naps[today]?.takeIf { it > 0 }?.let { Text("${formatDuration(it)} of naps today", style = MaterialTheme.typography.bodyMedium, color = Text1); VSpace(6.dp) }
+            Muted("No sleep recorded last night. Add it yourself, or check Setup.")
         } else {
             Row(Modifier.fillMaxWidth()) {
                 FactTile(Icons.Rounded.Bedtime, formatDuration(sleep.asleepMinutes), "asleep", Modifier.weight(1f), scoreColor(sleepHoursScore(sleep.asleepMinutes / 60.0)))
                 FactTile(Icons.Rounded.NightsStay, clockOf(sleep.startMs), "bedtime", Modifier.weight(1f), Brand)
                 FactTile(Icons.Rounded.WbSunny, clockOf(sleep.endMs), "woke up", Modifier.weight(1f), Brand)
                 FactTile(Icons.Rounded.Favorite, sleep.awakeMinutes?.let { "${it}m" } ?: "--", "awake", Modifier.weight(1f), Brand)
+            }
+            naps[today]?.takeIf { it > 0 }?.let { nap ->
+                VSpace(8.dp)
+                Text(
+                    "Plus ${formatDuration(nap)} of naps today · ${formatDuration(sleep.asleepMinutes + nap)} asleep in total",
+                    style = MaterialTheme.typography.bodyMedium, color = Text1,
+                )
             }
             VSpace(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -704,15 +733,14 @@ private fun SleepBlock(sleep: SleepNight?, week: List<SleepNight>, today: String
         val keys = (-(RETENTION_DAYS - 1)..0).map { dk.plusDays(today, it) }
         val byKey = week.associateBy { it.dayKey }
         MiniBars(
-            values = keys.map { k -> byKey[k]?.let { it.asleepMinutes / 60f } },
+            // Night plus that day's naps: what you actually slept that day.
+            values = keys.map { k -> ((byKey[k]?.asleepMinutes ?: 0) + (naps[k] ?: 0)).takeIf { it > 0 }?.let { it / 60f } },
             max = 10f,
             labels = keys.map { dayOfMonth(dk.startOf(it) + 12 * HOUR) },
             colorOf = { scoreColor(sleepHoursScore(it.toDouble())) },
             target = 7f,
             valueLabel = { "%.1f".format(UiLocale, it) },
         )
-        VSpace(6.dp)
-        Muted("Hours asleep, last ${RETENTION_DAYS} nights (by the date you woke up). The dashed line is the 7h target.")
     }
     if (correcting) CorrectSleepDialog(g, today, sleep) { correcting = false }
 }
@@ -746,7 +774,7 @@ private fun CorrectSleepDialog(g: MobileGraph, today: String, sleep: SleepNight?
         title = { Text(if (sleep == null) "Add last night's sleep" else "Edit last night's sleep", fontWeight = FontWeight.Light) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Muted("Sleep is tracked for you. Only change the times if they look wrong. Your times replace the tracked ones.")
+                Muted("Only change these if the tracked times look wrong.")
                 VSpace(14.dp)
                 Eyebrow("Went to sleep")
                 VSpace(6.dp)
@@ -780,7 +808,7 @@ private fun CorrectSleepDialog(g: MobileGraph, today: String, sleep: SleepNight?
 
 /** This week against last week, then the 14-day shape. All of it is measured or reported, only the score is an estimate. */
 @Composable
-private fun WeekBlock(trend: List<Readiness>, sleepWeek: List<SleepNight>, today: String, g: MobileGraph) {
+private fun WeekBlock(trend: List<Readiness>, sleepWeek: List<SleepNight>, naps: Map<String, Int>, today: String, g: MobileGraph) {
     val dk = g.cognitive.dayKeys
     // Scores are kept 10 days, so the chart shows those; the tiles sum up the last 7.
     val keys = (-(RETENTION_DAYS - 1)..0).map { dk.plusDays(today, it) }
@@ -789,8 +817,8 @@ private fun WeekBlock(trend: List<Readiness>, sleepWeek: List<SleepNight>, today
     val avg = thisWeek.map { it.score }.average().takeIf { !it.isNaN() }?.roundToInt()
     val best = thisWeek.maxByOrNull { it.score }
     val worst = thisWeek.minByOrNull { it.score }.takeIf { thisWeek.size >= 2 }
-    val sleepAvg = sleepWeek.filter { it.dayKey >= dk.plusDays(today, -6) }.map { it.asleepMinutes }.average().takeIf { !it.isNaN() }?.roundToInt()
-    Section("This week") {
+    val sleepAvg = sleepWeek.filter { it.dayKey >= dk.plusDays(today, -6) }.map { it.asleepMinutes + (naps[it.dayKey] ?: 0) }.average().takeIf { !it.isNaN() }?.roundToInt()
+    Section("This week", info = "Bars: daily score, last $RETENTION_DAYS days (empty = too little data). Dashed line: 70, Good. Tiles: last 7 days.") {
         Row(Modifier.fillMaxWidth()) {
             FactTile(Icons.Rounded.Insights, avg?.toString() ?: "--", "avg score", Modifier.weight(1f), avg?.let { scoreColor(it) } ?: Cyan)
             FactTile(Icons.Rounded.Star, best?.let { weekdayShort(dk.startOf(it.dayKey) + 12 * HOUR) } ?: "--", "best day", Modifier.weight(1f), Cyan)
@@ -814,8 +842,6 @@ private fun WeekBlock(trend: List<Readiness>, sleepWeek: List<SleepNight>, today
                 }
             },
         )
-        VSpace(6.dp)
-        Muted("Daily score, last ${RETENTION_DAYS} days. Empty days had too little data. The dashed line marks 70 (Good). Tiles cover the last 7 days.")
     }
 }
 

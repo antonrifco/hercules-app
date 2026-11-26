@@ -108,9 +108,9 @@ private class Step(val image: Int, val title: String, val body: String)
 
 /** What the app does, in three steps. */
 private val Steps = listOf(
-    Step(R.drawable.ill_score, "One score for how sharp you are", "Herc turns your sleep, body clock and heart signals into a score from 1 to 100, right now. His face shows it at a glance."),
-    Step(R.drawable.ill_sleep, "No logging", "Sleep and heart data come in by themselves from Health Connect or the Hercules watch. No watch? Your phone's screen use stands in for sleep."),
-    Step(R.drawable.ill_checkin, "Test, then plan", "A 3-minute Reaction Test sharpens the score and finds your best time of day. Add a Moment, like an exam or a pitch, and Herc helps you get ready."),
+    Step(R.drawable.ill_score, "One score for how sharp you are", "Herc turns your sleep, body clock and heart signals into a 1–100 score for right now."),
+    Step(R.drawable.ill_sleep, "No logging", "Sleep and heart data arrive by themselves from Health Connect or the watch. No watch? Screen use stands in for sleep."),
+    Step(R.drawable.ill_checkin, "Test, then plan", "A 3-minute Reaction Test sharpens the score and finds your best hours. Add a Moment, like an exam, and Herc gets you ready."),
 )
 
 private const val PREFS = "hercules_ui"

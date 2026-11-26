@@ -143,7 +143,7 @@ fun PlanScreen(
                 VSpace(8.dp)
                 Text("No Moments yet", style = MaterialTheme.typography.titleLarge, color = Text1)
                 VSpace(4.dp)
-                Muted("Got an interview, exam or pitch coming up? Add it and Herc gets you ready for it.")
+                Muted("Interview, exam or pitch coming up? Add it and Herc gets you ready.")
             }
         }
         itemsIndexed(statuses, key = { _, s -> s.event.id }) { i, s -> RailRow(s, first = i == 0, last = i == statuses.lastIndex, primary = i == 0) { onOpen(s.event.id) } }
@@ -441,7 +441,7 @@ fun EventDetail(
             }
         }
         if (active) item {
-            Section("Preparation", trailing = { Pill(p.status.label, p.status.color) }) {
+            Section("Preparation", info = "Prep status reads your latest score, sleep and recovery. It's not a prediction of how the Moment will go.", trailing = { Pill(p.status.label, p.status.color) }) {
                 p.reasons.forEach {
                     Row(Modifier.padding(vertical = 3.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = p.status.color, modifier = Modifier.size(14.dp).padding(top = 3.dp))
@@ -461,8 +461,6 @@ fun EventDetail(
                     HSpace(8.dp)
                     Text(p.peak.label, style = MaterialTheme.typography.bodyMedium, color = Text1)
                 }
-                VSpace(8.dp)
-                Muted("Prep status reads your latest score, sleep and recovery. It's not a prediction of how the Moment will go.")
             }
         }
         if (s.event.startMs < System.currentTimeMillis() && s.event.status != MomentStatus.CANCELLED) {
@@ -475,7 +473,7 @@ fun EventDetail(
                         val score = s.history.lastOrNull { it.score != null }?.score
                         VSpace(14.dp)
                         Text("You rated it ${rf.rating}/5" + (score?.let { " · readiness that day $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = Text1)
-                        Muted("Over time you'll see how readiness and results line up. It shows a pattern, not the cause.")
+                        Muted("Over time you'll see how readiness and results line up: a pattern, not a cause.")
                     }
                 }
             }
@@ -536,7 +534,7 @@ fun EventDetail(
                     }
                 }
                 VSpace(8.dp)
-                Muted("Your daily score in the run-up. Blank days had too little data.")
+                Muted("Daily score. Blank = too little data.")
             }
         }
         if (active) item {
@@ -588,7 +586,7 @@ fun GuideContent() {
         Eyebrow("Guide")
         VSpace(6.dp)
         Text("Reading your score", style = MaterialTheme.typography.headlineSmall, color = Text1)
-        Muted("Your cognitive score (1–100) estimates how alert you are right now: how ready you are to focus and make sharp calls, measured against your own normal.")
+        Muted("Your score (1–100) estimates how alert you are right now, against your own normal.")
         VSpace(18.dp)
         ReadinessBand.entries.forEachIndexed { i, b ->
             val upper = if (i == 0) 100 else ReadinessBand.entries[i - 1].minScore - 1
@@ -629,11 +627,11 @@ fun GuideContent() {
             }
         }
         VSpace(8.dp)
-        Muted("The score follows the day: it is highest soon after a good night and falls as the hours awake add up. From 20 Reaction Tests, Hercules tunes the model to you. Confidence (0–100%) says how much data is behind the number.")
+        Muted("It's highest after a good night and falls as the hours awake add up. From 20 Reaction Tests it's tuned to you. Confidence says how much data is behind it.")
         VSpace(18.dp)
         Eyebrow("Reaction Test", color = Text1)
         VSpace(6.dp)
-        Muted("Optional. Play any time, as often as you like. For 2 hours afterwards the score uses the middle result of your recent tests. Each test is filed under a part of your day:")
+        Muted("Optional, any time. For 2 hours after, the score uses your recent tests. Each is filed under a part of your day:")
         VSpace(8.dp)
         AssessmentWindow.entries.forEach { w ->
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -649,7 +647,7 @@ fun GuideContent() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Info, null, tint = Text2, modifier = Modifier.size(14.dp))
             HSpace(8.dp)
-            Muted("A wellness estimate for everyday decisions, not a medical or safety assessment. Don't use it to decide whether you can drive or operate machinery.")
+            Muted("A wellness estimate, not medical advice. Don't use it to decide whether you can drive or operate machinery.")
         }
     }
 }

@@ -292,7 +292,8 @@ class HealthConnectImporter(private val context: Context, private val store: Cog
                 lightMinutes = if (staged) minutes(r.stages.filter { it.stage == SleepSessionRecord.STAGE_TYPE_LIGHT }) else null,
                 sourcePackage = origin(r.metadata),
                 sourceDevice = device(r.metadata),
-                quality = if (asleep in 60..16 * 60) DataQuality.VALID else DataQuality.INVALID,
+                // From 15 minutes: short sessions are naps, which count too (a night needs an hour, see resolveSleep).
+                quality = if (asleep in 15..16 * 60) DataQuality.VALID else DataQuality.INVALID,
             )
         }
         store.upsertSleepSessions(list)

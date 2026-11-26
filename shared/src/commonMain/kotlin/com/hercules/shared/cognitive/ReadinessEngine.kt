@@ -136,7 +136,7 @@ object Tips {
         dim(Dimension.CARDIO)?.score?.takeIf { it < 55 }?.let {
             out += Suggestion(
                 "Recovery is below your usual",
-                "Your body signals are off your usual. Possible causes: stress, poor sleep, alcohol, illness. Keep effort moderate today.",
+                "Body signals are off your usual (stress, sleep, alcohol or illness?). Keep effort moderate.",
                 Tone.ACTION,
             )
         }

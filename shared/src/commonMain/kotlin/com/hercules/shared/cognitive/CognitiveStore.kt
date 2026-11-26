@@ -99,6 +99,11 @@ class CognitiveStore(db: HerculesDatabase, private val io: CoroutineDispatcher =
     fun observeSleepRange(fromKey: String, toKey: String): Flow<List<SleepNight>> =
         q.sleepRange(fromKey, toKey).asFlow().mapToList(io).map { rows -> rows.map { it.toModel() } }
 
+    /** Removes one provider's sessions and the nights made from them (never your own edits). */
+    suspend fun deleteSleepFrom(sourcePackage: String, provider: String) = withContext(io) {
+        q.transaction { q.deleteSleepSessionsFrom(sourcePackage); q.deleteSleepByProvider(provider) }
+    }
+
     // ---------------------------------------------------------------- provider sleep sessions
     suspend fun upsertSleepSessions(list: List<SleepSessionRecord>) = withContext(io) {
         q.transaction {

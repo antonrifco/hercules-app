@@ -76,6 +76,21 @@ data class SleepAdvice(
 @Serializable
 data class AssessInfo(val playsToday: Int)
 
+/**
+ * Mood after a short night (SPEC §2.16): sleep loss lowers positive mood and social energy more than measured focus
+ * (Tomaso 2021, Palmer 2024, Ben Simon & Walker 2018). Shown beside the score, never part of it. [felt] is true when
+ * today's check-in after a Reaction Test said low energy or high stress.
+ */
+@Serializable
+data class MoodNote(val sleptMinutes: Int, val felt: Boolean) {
+    val title: String get() = "Mood may dip today"
+    val text: String get() =
+        "Short night (${formatDuration(sleptMinutes)}): mood and social energy dip more than focus" +
+            (if (felt) ", and your check-in agrees." else ".") + " Save hard talks for another day."
+    /** One line for the watch. */
+    val short: String get() = "Short night: mood may dip"
+}
+
 @Serializable
 data class DailyBrief(
     val level: Level?,
@@ -87,6 +102,7 @@ data class DailyBrief(
     val action: RecommendedAction,
     val sleep: SleepAdvice?,
     val assess: AssessInfo? = null,
+    val mood: MoodNote? = null,
 )
 
 /**
@@ -256,6 +272,8 @@ class Coach(private val dayKeys: DayKeys) {
         peak: PeakWindowPrediction?,
         playsToday: Int,
         insufficientReason: String? = null,
+        usualSleepMinutes: Int? = null,
+        feltLow: Boolean = false,
     ): DailyBrief {
         val sleep = sleepAdvice(nowMs, r, lastNight, baselineWakeMinute, events)
         val p = peakToday(peak, wakeMs, nowMs)
@@ -269,11 +287,27 @@ class Coach(private val dayKeys: DayKeys) {
             action = action(nowMs, r, assess, events, reflectedIds, sleep, p),
             sleep = sleep,
             assess = assess,
+            mood = moodNote(lastNight, usualSleepMinutes, feltLow),
         )
+    }
+
+    /**
+     * A night under [SHORT_NIGHT_MIN], or [SHORT_VS_USUAL_MIN] shorter than your usual, flags mood for that day [Design];
+     * the research effect is clear after one short night, the cut-offs are ours.
+     */
+    fun moodNote(lastNight: SleepNight?, usualSleepMinutes: Int?, feltLow: Boolean): MoodNote? {
+        val slept = lastNight?.asleepMinutes ?: return null
+        val short = slept < SHORT_NIGHT_MIN || (usualSleepMinutes != null && usualSleepMinutes - slept >= SHORT_VS_USUAL_MIN)
+        return if (short) MoodNote(slept, feltLow) else null
     }
 
     private fun untilText(ms: Long): String {
         val m = (ms / MIN_MS).toInt().coerceAtLeast(1)
         return if (m < 60) "$m min" else "${m / 60}h ${m % 60}m"
+    }
+
+    companion object {
+        const val SHORT_NIGHT_MIN = 6 * 60
+        const val SHORT_VS_USUAL_MIN = 90
     }
 }

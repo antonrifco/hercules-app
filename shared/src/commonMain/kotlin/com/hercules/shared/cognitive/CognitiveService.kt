@@ -69,6 +69,11 @@ class CognitiveService(
     val dayKeys: DayKeys = DayKeys(),
     private val clock: () -> Long,
     private val newId: () -> String = { Uuid.random().toString() },
+    /**
+     * False on the watch: the phone, with the full history and Health Connect, is the only place the score is
+     * calculated. The watch only works out its own night from its sensors and shows the phone's score.
+     */
+    val calculatesScore: Boolean = true,
 ) {
     val analyzer = SleepAnalyzer(dayKeys)
     val daily = Coach(dayKeys)
@@ -120,7 +125,10 @@ class CognitiveService(
         if (existing?.corrected == true) return
         val (from, to) = analyzer.window(dayKey)
         val watch = analyzer.analyze(dayKey, repo.samplesBetween(from - 12 * HOUR_MS, to), nowMs)
-        val sessions = store.sleepSessions(dayKey).filter { it.quality == DataQuality.VALID && it.endMs <= nowMs && it.endMs >= analyzer.earliestWake(dayKey) }
+        // A night needs at least [MIN_NIGHT_MIN] asleep; shorter sessions (naps) are counted by [naps] instead.
+        val sessions = store.sleepSessions(dayKey).filter {
+            it.quality == DataQuality.VALID && it.asleepMinutes >= MIN_NIGHT_MIN && it.endMs <= nowMs && it.endMs >= analyzer.earliestWake(dayKey)
+        }
         fun isStaged(s: com.hercules.shared.readiness.SleepSessionRecord) = listOf(s.deepMinutes, s.remMinutes, s.lightMinutes).any { it != null && it > 0 }
         // A staged session first, then other Health Connect sessions, then the phone's screen-use estimate.
         val hc = sessions.filter { isStaged(it) }.maxByOrNull { it.asleepMinutes }
@@ -287,6 +295,18 @@ class CognitiveService(
         return out
     }
 
+    /**
+     * Minutes napped per day (by the day the nap ended) from [fromKey] to [toKey]: the same naps the model counts,
+     * so Home can show night + naps as the day's sleep.
+     */
+    suspend fun napMinutes(fromKey: String, toKey: String, nowMs: Long = clock()): Map<String, Int> {
+        val nights = store.sleepRange(dayKeys.plusDays(fromKey, -1), toKey).map { SleepEpisode(it.startMs, it.endMs) }
+        return naps(fromKey, toKey, nowMs, nights)
+            .groupBy { dayKeys.of(it.endMs) }
+            .filterKeys { it in fromKey..toKey }
+            .mapValues { (_, l) -> l.sumOf { ((it.endMs - it.startMs) / MIN_MS).toInt() } }
+    }
+
     /** Everything the calculator needs for the score at [nowMs] on [dayKey], using only data available then. */
     suspend fun inputs(dayKey: String, nowMs: Long): DayInputs {
         val from = dayKeys.plusDays(dayKey, -RETENTION_DAYS)
@@ -359,6 +379,17 @@ class CognitiveService(
      * Re-resolves the last two nights and recalculates the day containing [atMs] (default: now) with the active
      * configuration. Also refreshes baselines, the peak window, Moment lifecycles and today's Moment snapshots.
      */
+    /**
+     * The watch's part of [refresh]: last night from this device's own sensors, and the 10-day purge. No score.
+     * Returns last night.
+     */
+    suspend fun refreshOwnSleep(atMs: Long = clock()): SleepNight? = withContext(Dispatchers.Default) { mutex.withLock {
+        val today = dayKeys.of(atMs)
+        resolveSleep(today, atMs)
+        purgeOld(atMs)
+        store.sleep(today)
+    } }
+
     suspend fun refresh(atMs: Long = clock()): Evaluation = withContext(Dispatchers.Default) { mutex.withLock {
         val today = dayKeys.of(atMs)
         for (back in RECALC_DAYS downTo 0) resolveSleep(dayKeys.plusDays(today, -back), atMs)
@@ -497,6 +528,15 @@ class CognitiveService(
 
     // ---------------------------------------------------------------- Reaction Test
 
+    /** Median minutes asleep over the nights before [dayKey], for "shorter than usual" (needs 3 nights). */
+    suspend fun usualSleepMinutes(dayKey: String = today()): Int? =
+        store.sleepRange(dayKeys.plusDays(dayKey, -RETENTION_DAYS), dayKeys.plusDays(dayKey, -1))
+            .takeIf { it.size >= 3 }?.let { l -> Stats.median(l.map { it.asleepMinutes.toDouble() })?.roundToInt() }
+
+    /** Today's check-in after a Reaction Test said low energy (1–2) or high stress (4–5). */
+    suspend fun feltLowToday(dayKey: String = today()): Boolean =
+        store.sessionsFrom(dayKeys.startOf(dayKey)).any { it.dayKey == dayKey && ((it.energy ?: 3) <= 2 || (it.stress ?: 3) >= 4) }
+
     suspend fun playsToday(dayKey: String = today()): Int =
         store.sessionsFrom(dayKeys.startOf(dayKey)).count { it.dayKey == dayKey && it.valid }
 
@@ -524,7 +564,7 @@ class CognitiveService(
         val session = BeatTheClock.finish(sessionId, device, deviceId, window, day, startMs, endMs, rounds, history)
             .copy(energy = energy?.coerceIn(1, 5), stress = stress?.coerceIn(1, 5))
         store.saveSession(session)
-        refresh()
+        if (calculatesScore) refresh() else refreshOwnSleep()
         return session
     }
 
@@ -542,7 +582,7 @@ class CognitiveService(
     suspend fun applyRemoteSessions(sessions: List<CognitiveSession>): List<String> {
         if (sessions.isEmpty()) return emptyList()
         for (s in sessions) store.saveSession(s, synced = true)
-        refresh()
+        if (calculatesScore) refresh() else refreshOwnSleep()
         return sessions.map { it.id }
     }
 
@@ -694,6 +734,8 @@ class CognitiveService(
             peak = store.latestPeak(),
             playsToday = playsToday(today),
             insufficientReason = ev?.calc?.insufficientReason,
+            usualSleepMinutes = usualSleepMinutes(today),
+            feltLow = feltLowToday(today),
         )
     }
 
@@ -765,6 +807,7 @@ class CognitiveService(
         private const val PAST_DAY_OFFSET_MS = 6 * HOUR_MS
         /** Shorter sleep than this is ignored (dozing, sensor noise). */
         const val MIN_NAP_MIN = 15
+        const val MIN_NIGHT_MIN = 60
         const val DEFAULT_WAKE_MINUTE = 7 * 60
         private const val DAY_MS = 24 * HOUR_MS
     }

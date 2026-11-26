@@ -237,11 +237,11 @@ fun PeakCard(peak: PeakWindowPrediction?, today: TimeWindow?, now: Boolean, nowM
                     }
                     peak?.result == PeakResult.NO_CLEAR_PEAK -> {
                         Text("No clear peak", style = MaterialTheme.typography.titleLarge, color = Text1)
-                        Muted("You're steady across the day. Keep taking the Reaction Test to sharpen the picture.")
+                        Muted("You're steady all day. More tests sharpen this.")
                     }
                     else -> {
                         Text("Herc is still learning", style = MaterialTheme.typography.titleLarge, color = Text1)
-                        Muted("Take Reaction Tests in the morning, afternoon and evening. Herc finds your best time once each bar is full.")
+                        Muted("Test morning, afternoon and evening. Fill each bar to find your best time.")
                         VSpace(10.dp)
                         val need = PeakWindowPrediction.MIN_SESSIONS_PER_WINDOW
                         ProgressLine("Days", peak?.observationDays ?: 0, PeakWindowPrediction.MIN_OBSERVATION_DAYS)
@@ -298,7 +298,7 @@ fun ActionCard(action: RecommendedAction, mood: HercMood = HercMood.GOOD, onAct:
 /** Tonight: when to be in bed, and what sleep could mean for tomorrow (clearly an estimate). */
 @Composable
 fun TonightCard(advice: SleepAdvice, r: Readiness?) {
-    Section("Tonight", trailing = { Pill("Estimate", Text2) }) {
+    Section("Tonight", info = "An estimate from the sleep model: when to sleep, and what tonight could mean for tomorrow's score.", trailing = { Pill("Estimate", Text2) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Bedtime, null, tint = Brand, modifier = Modifier.size(28.dp))
             HSpace(14.dp)
@@ -335,9 +335,9 @@ private fun ProjectionBar(label: String, score: Int) {
 fun GettingStarted(healthConnected: Boolean, watchLinked: Boolean, practiced: Boolean, onSetup: () -> Unit, onPlay: () -> Unit) {
     val done = listOf(healthConnected, watchLinked, practiced).count { it }
     Section("Get started", trailing = { Text("$done/3", fontFamily = Mono, fontSize = 12.sp, color = Cyan) }) {
-        StartRow(healthConnected, Icons.Rounded.Favorite, "Link Health Connect", "Feeds your score with sleep and heart signals.", onSetup)
-        StartRow(practiced, Icons.Rounded.Timer, "Take the Reaction Test", "3 minutes. Your very first test already counts.", onPlay)
-        StartRow(watchLinked, Icons.Rounded.Watch, "Add your watch (optional)", "Sleep tracking and the Reaction Test on your wrist.", onSetup)
+        StartRow(healthConnected, Icons.Rounded.Favorite, "Link Health Connect", "Sleep and heart signals.", onSetup)
+        StartRow(practiced, Icons.Rounded.Timer, "Take the Reaction Test", "3 minutes. Counts from the first.", onPlay)
+        StartRow(watchLinked, Icons.Rounded.Watch, "Add your watch (optional)", "Sleep and tests on your wrist.", onSetup)
     }
 }
 
@@ -375,7 +375,7 @@ fun ReflectContent(title: String, readinessThatDay: Int?, current: Int?, onRate:
         if (current != null && readinessThatDay != null) {
             VSpace(20.dp)
             Text("You felt ${Faces[current - 1].second.lowercase()} · readiness that day $readinessThatDay.", style = MaterialTheme.typography.bodyMedium, color = Text1)
-            Muted("Over time you'll see how your readiness and results line up. It shows a pattern, not the cause.")
+            Muted("Over time you'll see how readiness and results line up: a pattern, not a cause.")
         }
     }
 }

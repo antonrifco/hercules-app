@@ -27,11 +27,22 @@ class ScreenSleepReader(private val context: Context, private val store: Cogniti
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    private val prefs = context.getSharedPreferences("screen_sleep", Context.MODE_PRIVATE)
+
+    /** Hercules' own on/off switch, separate from Android's Usage Access permission. On by default. */
+    fun enabled(): Boolean = prefs.getBoolean("enabled", true)
+
+    /** Switching off also removes the screen-use nights already stored, so they stop counting at once. */
+    suspend fun setEnabled(on: Boolean) {
+        prefs.edit().putBoolean("enabled", on).apply()
+        if (!on) store.deleteSleepFrom(ScreenSleep.SOURCE, PROVIDER) else update()
+    }
+
     fun settingsIntent(): Intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Writes an estimate for today's and yesterday's night when there is one. Safe to call often. */
     suspend fun update(nowMs: Long = System.currentTimeMillis()) {
-        if (!allowed()) return
+        if (!allowed() || !enabled()) return
         val usage = context.getSystemService(UsageStatsManager::class.java) ?: return
         val today = dayKeys.of(nowMs)
         val out = mutableListOf<SleepSessionRecord>()
@@ -74,5 +85,7 @@ class ScreenSleepReader(private val context: Context, private val store: Cogniti
 
     private companion object {
         const val HOUR = 3_600_000L
+        /** How CognitiveService labels a night made from these sessions. */
+        const val PROVIDER = "Phone screen use"
     }
 }

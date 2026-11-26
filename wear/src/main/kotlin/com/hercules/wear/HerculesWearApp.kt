@@ -22,9 +22,10 @@ class WearGraph(context: Context) {
     private val db = createHerculesDatabase(context)
     val repo = HerculesRepository(db, Dispatchers.IO)
     val insights = InsightsService(repo, clock = System::currentTimeMillis)
-    val retention = RetentionPolicy(repo)
+    // Sensor data stays on the watch for a day once the phone has it; unsent data is kept up to 10 days.
+    val retention = RetentionPolicy(repo, syncedRetentionMs = 24L * 3_600_000L)
     private val cognitiveStore = CognitiveStore(db, Dispatchers.IO)
-    val cognitive = CognitiveService(repo, cognitiveStore, clock = System::currentTimeMillis)
+    val cognitive = CognitiveService(repo, cognitiveStore, clock = System::currentTimeMillis, calculatesScore = false)
     val watchState = WatchStateSource(context, cognitive)
     val phoneSync = SyncService(
         // Reaction Test sessions played on the watch travel in the same batches as samples, acked by id.

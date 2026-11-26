@@ -262,6 +262,19 @@ class CognitiveServiceTest {
         assertEquals(dk.startOf(day) + 6 * 3_600_000L, cognitive.store.sleep(day)?.endMs, "the nap doesn't replace the night")
     }
 
+    @Test fun aShortNapCountsAndIsShownWithTheDay() = runTest {
+        val (_, _, cognitive) = services()
+        val day = "2026-11-10"
+        cognitive.store.upsertSleepSessions((0..4).map { hcNight(dk.plusDays(day, -it)) })
+        // A 40-minute nap: too short to be a night, but it is sleep and belongs to that day.
+        val nap = SleepSessionRecord("hc:nap40", day, dk.startOf(day) + 13 * 3_600_000L, dk.startOf(day) + 13 * 3_600_000L + 40 * 60_000L, 40, 0, null, null, null, "com.xiaomi.wearable", null, DataQuality.VALID)
+        cognitive.store.upsertSleepSessions(listOf(nap))
+        val evening = dk.startOf(day) + 18 * 3_600_000L
+        cognitive.refresh(evening)
+        assertEquals(mapOf(day to 40), cognitive.napMinutes(day, day, evening))
+        assertEquals(dk.startOf(day) + 6 * 3_600_000L, cognitive.store.sleep(day)?.endMs, "the nap doesn't replace the night")
+    }
+
     @Test fun onlyTheLastTenDaysAreKept() = runTest {
         val (_, _, cognitive) = services()
         // The first import can bring more nights than the window: all within it become nights, older ones go.

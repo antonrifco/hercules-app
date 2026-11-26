@@ -566,6 +566,12 @@ DELETE FROM sleep_session WHERE day_key < :cutoffKey;
 purgeSleep:
 DELETE FROM sleep_night WHERE day_key < :cutoffKey;
 
+deleteSleepSessionsFrom:
+DELETE FROM sleep_session WHERE source_package = ?;
+
+deleteSleepByProvider:
+DELETE FROM sleep_night WHERE provider = ? AND source != 'user';
+
 purgeExercise:
 DELETE FROM exercise_session WHERE start_ms < :cutoff;
 
