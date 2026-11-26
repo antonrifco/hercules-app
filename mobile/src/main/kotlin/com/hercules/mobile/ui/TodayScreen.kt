@@ -105,6 +105,7 @@ import com.hercules.shared.cognitive.Readiness
 import com.hercules.shared.cognitive.ReadinessBand
 import com.hercules.shared.cognitive.SleepNight
 import com.hercules.shared.cognitive.Suggestion
+import com.hercules.shared.cognitive.Tone
 import com.hercules.shared.cognitive.formatDuration
 import com.hercules.shared.cognitive.learningNote
 import com.hercules.shared.cognitive.provenance
@@ -211,25 +212,6 @@ private fun GlucoseBanner(mmol: Double) {
     }
 }
 
-/** Mood after a short night (SPEC §2.16): beside the score, never part of it. */
-@Composable
-private fun MoodBanner(m: com.hercules.shared.cognitive.MoodNote) {
-    val c = Color(0xFFFFC857)
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, c.copy(alpha = 0.6f)), RoundedCornerShape(10.dp))
-            .background(c.copy(alpha = 0.08f)).padding(14.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Herc(HercMood.LOW, size = 44.dp)
-        HSpace(12.dp)
-        Column(Modifier.weight(1f)) {
-            Text(m.title, style = MaterialTheme.typography.titleMedium, color = c)
-            VSpace(4.dp)
-            Text(m.text, style = MaterialTheme.typography.bodyMedium, color = Text1)
-        }
-    }
-}
-
 /**
  * A lifted panel behind a section, alternating with plain ones so a long Home reads in clear blocks.
  * [bright] uses a clearly lighter, cyan-edged surface for the sections that matter most.
@@ -299,7 +281,6 @@ fun TodayScreen(
             }
         })
         lowGlucose?.let { mmol -> add("glucose" to { GlucoseBanner(mmol) }) }
-        brief?.mood?.let { m -> add("mood" to { MoodBanner(m) }) }
         if (brief != null) {
             add("action" to {
                 ActionCard(brief.action, r?.band.mood()) { a ->
@@ -313,7 +294,9 @@ fun TodayScreen(
                 }
             })
         }
-        if (r != null && r.suggestions.isNotEmpty()) add("tips" to { Banded(bright = true) { Tips(r.suggestions) } })
+        // Mood after a short night leads the tips: advice for today, beside the score, never part of it.
+        val tips = listOfNotNull(brief?.mood?.let { Suggestion(it.title, it.text, Tone.CAUTION) }) + r?.suggestions.orEmpty()
+        if (tips.isNotEmpty()) add("tips" to { Banded(bright = true) { Tips(tips) } })
         if (brief?.assess != null) add("assess" to { AssessCard(brief, data.sessionsToday, onPlay) })
         if (showTonight) add("tonight" to { TonightCard(brief!!.sleep!!, r) })
         add("peak" to { PeakCard(data.peak, brief?.peak, brief?.peakNow == true, nowMs) })
@@ -666,7 +649,7 @@ private fun Legend(color: Color, text: String) {
 
 @Composable
 private fun Tips(tips: List<Suggestion>) {
-    Section("Tips", trailing = { Eyebrow("general advice") }) {
+    Section("Tips", trailing = { Eyebrow("personalised advice") }) {
         tips.take(3).forEachIndexed { i, s ->
             var open by remember(s.title) { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp)) {
