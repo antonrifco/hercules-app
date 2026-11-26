@@ -1,5 +1,6 @@
 package com.hercules.mobile.ui
 
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -696,6 +697,48 @@ fun MomentFab(empty: Boolean, onClick: () -> Unit) {
             }
             HSpace(12.dp)
             Text("Add a Moment", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/**
+ * Home's Reaction Test button, the same idea as [MomentFab]: a glowing pill with a breathing halo, full width.
+ * The timer icon always ticks; halo and icon are livelier while there is no test yet today.
+ */
+@Composable
+fun PlayFab(fresh: Boolean, onClick: () -> Unit) {
+    val t = rememberInfiniteTransition(label = "play")
+    val pulse by t.animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 1400 else 2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    val pill = RoundedCornerShape(50)
+    val colors = listOf(Cyan, Brand)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.matchParentSize().graphicsLayer {
+                val k = 1f + (if (fresh) 0.04f else 0.02f) * pulse
+                scaleX = k; scaleY = k + 0.14f * pulse
+                alpha = (if (fresh) 0.45f else 0.28f) * (1f - 0.6f * pulse)
+            }.clip(pill).background(Brush.horizontalGradient(colors)),
+        )
+        Row(
+            Modifier.fillMaxWidth().clip(pill).background(Brush.horizontalGradient(colors))
+                .clickable(onClickLabel = "Play the Reaction Test", onClick = onClick)
+                .padding(start = 8.dp, end = 22.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Timer, null, tint = Cyan,
+                    modifier = Modifier.size(22.dp).graphicsLayer {
+                        // Always ticking, so the button reads as "play"; a little livelier before today's first test.
+                        val s = 1f + (if (fresh) 0.18f else 0.12f) * pulse
+                        scaleX = s; scaleY = s
+                        rotationZ = (if (fresh) 30f else 22f) * (2f * pulse - 1f)
+                    },
+                )
+            }
+            HSpace(12.dp)
+            Text("Play Reaction Test", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("3 min", color = Ink.copy(alpha = 0.7f), fontSize = 13.sp, fontFamily = Mono)
         }
     }
 }

@@ -167,6 +167,7 @@ fun LegalScreen(doc: LegalDoc, padding: PaddingValues) {
             Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
                 Eyebrow(heading, color = Cyan)
                 VSpace(8.dp)
+                if (doc == LegalDoc.ABOUT) AboutArt(heading)
                 paras.forEach { p ->
                     Row(Modifier.padding(vertical = 4.dp)) {
                         Text("•", color = Text2, modifier = Modifier.padding(end = 10.dp))

@@ -876,7 +876,7 @@ private fun AssessmentsBlock(g: MobileGraph, today: String, onPlay: () -> Unit) 
             Button(
                 onClick = onPlay, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
-            ) { Text("TEST NOW", letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("PLAY NOW", letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

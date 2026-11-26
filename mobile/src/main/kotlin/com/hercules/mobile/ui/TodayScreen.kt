@@ -401,17 +401,7 @@ private fun AssessCard(brief: DailyBrief, sessions: List<CognitiveSession>, onPl
             }
         }
         VSpace(12.dp)
-        Button(
-            onClick = onPlay, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(6.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Ink),
-        ) {
-            Icon(Icons.Rounded.Timer, null, modifier = Modifier.size(18.dp))
-            HSpace(8.dp)
-            Text(
-                "PLAY",
-                letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold,
-            )
-        }
+        PlayFab(fresh = runs.isEmpty(), onClick = onPlay)
     }
 }
 
